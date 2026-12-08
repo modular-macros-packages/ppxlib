@@ -9,9 +9,9 @@ let rec copy_longident : Ast_506.Longident.t -> Ast_505.Longident.t = function
   | Ast_506.Longident.Ldot (x0, x1) ->
       Ast_505.Longident.Ldot
         (copy_loc copy_longident x0, copy_loc (fun x -> x) x1)
-  | Ast_506.Longident.Lapply (x0, x1) ->
-      Ast_505.Longident.Lapply
-        (copy_loc copy_longident x0, copy_loc copy_longident x1)
+  | Ast_506.Longident.Lapply (kind, x0, x1) ->
+            Ast_505.Longident.Lapply
+        (kind, copy_loc copy_longident x0, copy_loc copy_longident x1)
 
 and copy_asttypes_constant :
     Ast_506.Asttypes.constant -> Ast_505.Asttypes.constant = function
@@ -29,6 +29,12 @@ and copy_rec_flag : Ast_506.Asttypes.rec_flag -> Ast_505.Asttypes.rec_flag =
   function
   | Ast_506.Asttypes.Nonrecursive -> Ast_505.Asttypes.Nonrecursive
   | Ast_506.Asttypes.Recursive -> Ast_505.Asttypes.Recursive
+
+and copy_macro_flag :
+    Ast_506.Asttypes.macro_flag -> Ast_505.Asttypes.macro_flag = function
+  | Ast_506.Asttypes.Macro -> Ast_505.Asttypes.Macro
+  | Ast_506.Asttypes.Value -> Ast_505.Asttypes.Value
+  | Ast_506.Asttypes.Static -> Ast_505.Asttypes.Static
 
 and copy_direction_flag :
     Ast_506.Asttypes.direction_flag -> Ast_505.Asttypes.direction_flag =
@@ -465,6 +471,10 @@ and copy_expression_desc :
         (copy_module_expr x0, Option.map copy_package_type x1)
   | Ast_506.Parsetree.Pexp_letop x0 ->
       Ast_505.Parsetree.Pexp_letop (copy_letop x0)
+  | Ast_506.Parsetree.Pexp_quote x0 ->
+      Ast_505.Parsetree.Pexp_quote (copy_expression x0)
+  | Ast_506.Parsetree.Pexp_splice x0 ->
+      Ast_505.Parsetree.Pexp_splice (copy_expression x0)
   | Ast_506.Parsetree.Pexp_extension x0 ->
       Ast_505.Parsetree.Pexp_extension (copy_extension x0)
   | Ast_506.Parsetree.Pexp_unreachable -> Ast_505.Parsetree.Pexp_unreachable
@@ -543,12 +553,14 @@ and copy_value_description :
     Ast_506.Parsetree.value_description -> Ast_505.Parsetree.value_description =
  fun {
        Ast_506.Parsetree.pval_name;
+       Ast_506.Parsetree.pval_macro;
        Ast_506.Parsetree.pval_type;
        Ast_506.Parsetree.pval_attributes;
        Ast_506.Parsetree.pval_loc;
      } ->
   {
     Ast_505.Parsetree.pval_name = copy_loc (fun x -> x) pval_name;
+    Ast_505.Parsetree.pval_macro = copy_macro_flag pval_macro;
     Ast_505.Parsetree.pval_type = copy_core_type pval_type;
     Ast_505.Parsetree.pval_prim = [];
     Ast_505.Parsetree.pval_attributes = copy_attributes pval_attributes;
@@ -678,12 +690,14 @@ and copy_extension_constructor :
  fun {
        Ast_506.Parsetree.pext_name;
        Ast_506.Parsetree.pext_kind;
+       Ast_506.Parsetree.pext_static;
        Ast_506.Parsetree.pext_loc;
        Ast_506.Parsetree.pext_attributes;
      } ->
   {
     Ast_505.Parsetree.pext_name = copy_loc (fun x -> x) pext_name;
     Ast_505.Parsetree.pext_kind = copy_extension_constructor_kind pext_kind;
+    Ast_505.Parsetree.pext_static;
     Ast_505.Parsetree.pext_loc = copy_location pext_loc;
     Ast_505.Parsetree.pext_attributes = copy_attributes pext_attributes;
   }
@@ -955,9 +969,9 @@ and copy_module_type_desc :
       Ast_505.Parsetree.Pmty_ident (copy_loc copy_longident x0)
   | Ast_506.Parsetree.Pmty_signature x0 ->
       Ast_505.Parsetree.Pmty_signature (copy_signature x0)
-  | Ast_506.Parsetree.Pmty_functor (x0, x1) ->
+  | Ast_506.Parsetree.Pmty_functor (kind, x0, x1) ->
       Ast_505.Parsetree.Pmty_functor
-        (copy_functor_parameter x0, copy_module_type x1)
+        (kind, copy_functor_parameter x0, copy_module_type x1)
   | Ast_506.Parsetree.Pmty_with (x0, x1) ->
       Ast_505.Parsetree.Pmty_with
         (copy_module_type x0, List.map copy_with_constraint x1)
@@ -1001,7 +1015,14 @@ and copy_signature_item_desc :
       | Pprim_decl (typ, pval_prim) ->
           let pval_type = copy_core_type typ in
           Ast_505.Parsetree.Psig_value
-            { pval_name; pval_type; pval_prim; pval_attributes; pval_loc }
+            {
+              pval_name;
+              pval_macro = Ast_505.Asttypes.Value;
+              pval_type;
+              pval_prim;
+              pval_attributes;
+              pval_loc;
+            }
       | Pprim_alias (typ_opt, lident_loc) ->
           let typ_opt = Option.map copy_core_type typ_opt in
           let alias_of = copy_loc copy_longident lident_loc in
@@ -1186,13 +1207,14 @@ and copy_module_expr_desc :
       Ast_505.Parsetree.Pmod_ident (copy_loc copy_longident x0)
   | Ast_506.Parsetree.Pmod_structure x0 ->
       Ast_505.Parsetree.Pmod_structure (copy_structure x0)
-  | Ast_506.Parsetree.Pmod_functor (x0, x1) ->
+  | Ast_506.Parsetree.Pmod_functor (kind, x0, x1) ->
       Ast_505.Parsetree.Pmod_functor
-        (copy_functor_parameter x0, copy_module_expr x1)
-  | Ast_506.Parsetree.Pmod_apply (x0, x1) ->
-      Ast_505.Parsetree.Pmod_apply (copy_module_expr x0, copy_module_expr x1)
-  | Ast_506.Parsetree.Pmod_apply_unit x0 ->
-      Ast_505.Parsetree.Pmod_apply_unit (copy_module_expr x0)
+        (kind, copy_functor_parameter x0, copy_module_expr x1)
+  | Ast_506.Parsetree.Pmod_apply (kind, x0, x1) ->
+      Ast_505.Parsetree.Pmod_apply
+        (kind, copy_module_expr x0, copy_module_expr x1)
+  | Ast_506.Parsetree.Pmod_apply_unit (kind, x0) ->
+      Ast_505.Parsetree.Pmod_apply_unit (kind, copy_module_expr x0)
   | Ast_506.Parsetree.Pmod_constraint (x0, x1) ->
       Ast_505.Parsetree.Pmod_constraint
         (copy_module_expr x0, copy_module_type x1)
@@ -1219,9 +1241,9 @@ and copy_structure_item_desc :
     Ast_505.Parsetree.structure_item_desc = function
   | Ast_506.Parsetree.Pstr_eval (x0, x1) ->
       Ast_505.Parsetree.Pstr_eval (copy_expression x0, copy_attributes x1)
-  | Ast_506.Parsetree.Pstr_value (x0, x1) ->
+  | Ast_506.Parsetree.Pstr_value (x0, mac, x1) ->
       Ast_505.Parsetree.Pstr_value
-        (copy_rec_flag x0, List.map copy_value_binding x1)
+        (copy_rec_flag x0, copy_macro_flag mac, List.map copy_value_binding x1)
   | Ast_506.Parsetree.Pstr_val x0 ->
       Ast_505.Parsetree.Pstr_primitive (copy_value_description x0)
   | Ast_506.Parsetree.Pstr_primitive prim -> (
@@ -1232,7 +1254,14 @@ and copy_structure_item_desc :
       | Pprim_decl (typ, pval_prim) ->
           let pval_type = copy_core_type typ in
           Ast_505.Parsetree.Pstr_primitive
-            { pval_name; pval_type; pval_prim; pval_attributes; pval_loc }
+            {
+              pval_name;
+              pval_macro = Ast_505.Asttypes.Value;
+              pval_type;
+              pval_prim;
+              pval_attributes;
+              pval_loc;
+            }
       | Pprim_alias (typ_opt, lident_loc) ->
           let typ_opt = Option.map copy_core_type typ_opt in
           let alias_of = copy_loc copy_longident lident_loc in

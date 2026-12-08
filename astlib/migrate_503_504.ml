@@ -141,6 +141,26 @@ and copy_expression_desc_with_loc :
           copy_expression x2,
           copy_direction_flag x3,
           copy_expression x4 )
+  | Ast_503.Parsetree.Pexp_constraint
+      ( ({ pexp_desc = Ast_503.Parsetree.Pexp_pack me; pexp_attributes; _ } as x0),
+        ({ ptyp_desc = Ast_503.Parsetree.Ptyp_package (name, _); _ } as x1) )
+    -> (
+      match Encoding_504.To_503.extract_pexp_pack_annotated pexp_attributes with
+      | Some rest -> (
+                    match (rest, copy_core_type x1) with
+          | ( [],
+              {
+                Ast_504.Parsetree.ptyp_desc = Ast_504.Parsetree.Ptyp_package pkg;
+                ptyp_attributes = [];
+                _;
+              } ) ->
+                            let pkg = { pkg with Ast_504.Parsetree.ppt_loc = name.loc } in
+              Ast_504.Parsetree.Pexp_pack (copy_module_expr me, Some pkg)
+          | _, ct ->
+                            Ast_504.Parsetree.Pexp_constraint
+                (copy_expression { x0 with pexp_attributes = rest }, ct))
+      | None ->
+          Ast_504.Parsetree.Pexp_constraint (copy_expression x0, copy_core_type x1))
   | Ast_503.Parsetree.Pexp_constraint (x0, x1) ->
       Ast_504.Parsetree.Pexp_constraint (copy_expression x0, copy_core_type x1)
   | Ast_503.Parsetree.Pexp_coerce (x0, x1, x2) ->

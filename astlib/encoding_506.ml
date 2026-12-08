@@ -103,7 +103,14 @@ module To_505 = struct
     let alias_attr = encode_alias ~loc ident in
     let pval_attributes = alias_attr :: attrs in
     let vd =
-      { pval_name; pval_type; pval_attributes; pval_loc = loc; pval_prim = [] }
+      {
+        pval_name;
+                pval_macro = Ast_505.Asttypes.Value;
+        pval_type;
+        pval_attributes;
+        pval_loc = loc;
+        pval_prim = [];
+      }
     in
     let stri = { pstr_desc = Pstr_primitive vd; pstr_loc = loc } in
     PStr [ stri ]
